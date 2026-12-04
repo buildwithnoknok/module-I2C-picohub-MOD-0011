@@ -4,7 +4,9 @@
 
 The log lives at 0x20004000 (776 bytes) and survives a warm reset but not a power loss, so it
 shows what happened at a cold start before a debugger was attached. On the Pi4:
-    minichlink -r log.bin 0x20004000 776 && python3 read_evlog.py log.bin
+    minichlink -r log.bin 0x20004000 776 -e && python3 read_evlog.py log.bin
+(-e resumes the halted core in the same call. Never end a read-only look with -b: it reboots the
+X035, the app restarts unassigned at 0x7F and the state you wanted to see is gone (DEV-202).)
 Library states: 0 idle, 1 cable detected, 2 got caps, 3 wait accept, 4 wait PS_RDY, 5 PS_RDY.
 Values: request/contract = mV, caps = PDO count, no-PD = Type-C mA, boot = reset flags >> 24
 (0x18 power-on, 0x10 software, 0x20 watchdog), rails = 01 bus A 02 bus B 04 J2 08 MEZZ_EN

@@ -24,7 +24,19 @@ Tests (each prints PASS/FAIL lines):
   recover(path)          if parked at 0x7E: push path and BOOT
   stage1(path, app)      stage-1 self-update over I2C (VERIFY_STAGE1 + BOOT -> stage-0 installs it),
                          version before/after, then the app is pushed again
+  brain_in_step(addr)    DEV-202: is the power manager where the brain's Store expects it? (update()
+                         and info() run it at the end)
+  addr_check(wrong)      DEV-202 regression: move the hub to `wrong` the old way (Store ignored), prove
+                         brain_in_step() flags it, then BOOT -> the hub is back at the saved address
+
+Addresses (DEV-202): when the X035 restarts unassigned at 0x7F (after an update, a BOOT or a J1
+replug), find_hub() gives it the address the brain's Store has saved for its UID, so the product
+finds it again after the test. Before 1.1.0 the helper picked its own address: the hub then ACKed at
+0x08 while the brain looked at 0x09, which looked like a dead power manager until J1 was replugged.
+The Store is read once, read-only, through noknok.py on the Pico; without it (no noknok.py, not enough
+RAM) the helper falls back to the old behaviour and says so.
 """
+BENCH_VERSION = "1.1.0"            # 1.1.0 = DEV-202 (addresses in step with the brain's Store)
 import time
 import board
 import busio
@@ -33,6 +45,7 @@ from module_flasher import ModuleFlasher, FlashError, BL_ADDR, crc32
 BUS_A = (board.GP11, board.GP10)   # SCL, SDA: bus A (the X035 + J3/J4)
 BUS_B = (board.GP21, board.GP20)   # bus B (J5/J6)
 results = []
+_state = None                      # the brain's saved module state, read once (brain_state())
 
 
 def check(name, ok, info=""):
@@ -98,10 +111,101 @@ def free_addr(prefer=None):
     return None
 
 
+def brain_state():
+    """The brain's saved module state, UID hex -> {address, type, i2c_bus, ...}, read once and read-only
+    from its Store (FRAM on bus A, or nvm). {} when it cannot be read: then no address is checked."""
+    global _state
+    if _state is None:
+        try:
+            import noknok
+            st = noknok.store()
+            st.attach(A.i2c)           # share our bus A: the Store's FRAM sits on it
+            try:
+                d = st.get("state")
+            finally:
+                st.attach(None)
+            _state = d if isinstance(d, dict) else {}
+            print("brain Store: %d saved module(s)" % len(_state))
+        except Exception as e:     # no noknok.py, MemoryError, no settings.toml ...
+            print("brain Store not readable (%r): addresses are NOT checked against it" % e)
+            _state = {}
+    return _state
+
+
+def saved_addr(uid_hex):
+    """The bus-A address the brain's Store has for this UID, or None."""
+    e = brain_state().get(uid_hex)
+    if isinstance(e, dict) and (e.get("i2c_bus") or "A") == "A":
+        return e.get("address") or None
+    return None
+
+
+def hub_uid(addr):
+    """UID (hex) of the power manager at addr via 0xB4 GET_ID (app 0.4.0+), or None."""
+    if not A.write(addr, [0xB4]):
+        return None
+    r = A.read(addr, 10)
+    if r and r[8] == 0x07 and crc8(r[:9]) == r[9]:
+        return bytes(r[:8]).hex()
+    return None
+
+
+def brain_in_step(addr):
+    """DEV-202: PASS if the power manager sits at the address the brain's Store saved for its UID.
+    Skipped (no PASS/FAIL) when the Store is unreadable, the app does not answer 0xB4, or the Store
+    does not know this UID (the brain then adopts it at its next enumerate)."""
+    uid = hub_uid(addr)
+    if uid is None:
+        print("brain check skipped: no 0xB4 answer at 0x%02x (app older than 0.4.0?)" % addr)
+        return
+    want = saved_addr(uid)
+    if want is None:
+        print("brain check skipped: the brain's Store has no bus-A address for %s" % uid)
+        return
+    check("power manager at the brain's saved address 0x%02x" % want, addr == want,
+          "" if addr == want else "it is at 0x%02x: replug J1 before the product runs, or the brain "
+          "will not find it" % addr)
+
+
+def addr_check(wrong=0x0A):
+    """DEV-202 regression (T-MOD-017). Needs a brain whose Store knows this hub and app 0.4.0+ (0xB4)."""
+    global _state
+    a = find_hub()
+    check("power manager found", a is not None)
+    if a is None:
+        return
+    real = brain_state()
+    if hub_uid(a) is None or saved_addr(hub_uid(a)) is None:
+        check("brain Store knows this hub (0xB4 + saved address)", False)
+        return
+    _state = {}                     # the old helper: Store ignored
+    enter_bl(a)
+    F.boot()
+    time.sleep(1.0)
+    x = find_hub(prefer=wrong)
+    _state = real
+    check("hub moved to 0x%02x the old way" % wrong, x == wrong, x and hex(x))
+    if x is None:
+        return
+    n = len(results)
+    brain_in_step(x)
+    flagged = len(results) > n and not results[-1][1]
+    if flagged:
+        results.pop()               # the expected mismatch is the point, not a failure
+    check("brain_in_step() flags the moved hub", flagged)
+    enter_bl(x)
+    F.boot()
+    time.sleep(1.0)
+    y = find_hub()                  # no prefer: only the Store can bring it back
+    print("after BOOT with the Store ->", y and hex(y))
+    check("hub back at the brain's saved address", y is not None and y == saved_addr(hub_uid(y) or ""),
+          y and hex(y))
+
+
 def find_hub(timeout=6.0, prefer=None):
     """Address of the power manager (answers GET_STATUS with format 1 and a good CRC8), or None.
-    Also handles a fresh enumeration at 0x7F: assigns a FREE address (prefer = the old one), never a
-    fixed one. 0x7F is polled every 20 ms for 1 s per round, because the app only listens there for
+    Also handles a fresh enumeration at 0x7F: assigns a FREE address, never a fixed one: the one the
+    brain's Store saved for this UID (DEV-202), else prefer (the old one), else the first free one. 0x7F is polled every 20 ms for 1 s per round, because the app only listens there for
     200 ms before it backs off again."""
     t0 = time.monotonic()
     while time.monotonic() - t0 < timeout:
@@ -109,10 +213,15 @@ def find_hub(timeout=6.0, prefer=None):
         while time.monotonic() - t1 < 1.0:
             r = A.read(0x7F, 10)
             if r and r[8] == 0x07 and crc8(r[:9]) == r[9]:
-                na = free_addr(prefer)
+                uid = bytes(r[:8]).hex()
+                saved = saved_addr(uid)
+                na = free_addr(saved or prefer)
                 A.write(0x7F, [0x1D, na])
                 time.sleep(0.05)
-                print("find_hub: assigned 0x%02x to UID %s" % (na, bytes(r[:8]).hex()))
+                print("find_hub: assigned 0x%02x to UID %s%s" % (
+                    na, uid, " (the brain's saved address)" if saved and na == saved else
+                    (" (brain saved 0x%02x: TAKEN)" % saved) if saved else ""))
+                prefer = na
                 break
             time.sleep(0.02)
         for a in ([prefer] if prefer else []) + list(range(0x08, 0x78)):
@@ -163,6 +272,8 @@ def info():
     print("power manager at", hex(a) if a else None, "app", app_version(a) if a else None)
     print("status", status(a) if a else None)
     print("0x7E", F._read_status(), " bus B first device", bus_b_alive())
+    if a:
+        brain_in_step(a)
     return a
 
 
@@ -283,6 +394,8 @@ def update(path):
     exp = tuple(img[0x200 + 12 + i] for i in (3, 2, 1, 0))   # app header version word, big end first
     check("0xB1 after = the image's version", after is not None and tuple(after) == exp, "%s vs %s" % (after, exp))
     print("status", status(a2) if a2 else None)
+    if a2:
+        brain_in_step(a2)
 
 
 def guard(v003_app, v003_stage1, good_app):

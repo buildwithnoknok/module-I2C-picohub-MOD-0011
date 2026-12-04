@@ -4,6 +4,16 @@ Newest first. One entry per version bump, written in the same commit as the bump
 `## <version> - <date>` then `- DEV-xx - what changed and why. Breaking: yes/no.`
 Convention: Confluence "Development Conventions" (SD space, page 120160257).
 
+## Bench tools - 2026-12-04
+
+- DEV-202 - `firmware/test/bl_x035_bench.py` 1.1.0: when the X035 restarts unassigned at `0x7F`
+  (after an update, a BOOT or a J1 replug), `find_hub()` gives it the address the brain's Store saved
+  for its UID (read once, read-only, through noknok.py). Before this, the helper picked its own
+  address: the hub then answered at 0x08 while the brain looked at 0x09, which looked like a silent
+  power manager until J1 was replugged. New `brain_in_step()` check at the end of `update()` and
+  `info()`. Event-log reads over SWD end with `minichlink -e` (resume), not `-b` (reboot, which
+  wipes the address and hid this bug). No firmware change. Breaking: no.
+
 ## 0.4.1 - 2026-11-24
 
 - DEV-287 - I2C: every write is decoded exactly once. The receive buffer was only cleared when the

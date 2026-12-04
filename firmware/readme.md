@@ -143,7 +143,8 @@ An app update takes about 3 s. Things specific to this board:
   starting it and waits at `0x7E` (error 7) for a new image.
 
 Bench tests: `test/bl_x035_bench.py` (runs on the brain; update, chip guard, interrupted update,
-stage-1 self-update, USB-PD silence, power-pull loop).
+stage-1 self-update, USB-PD silence, power-pull loop). Since helper 1.1.0 (DEV-202) it gives the power
+manager the address the brain's Store saved for it, so the product finds the hub again after a test.
 
 ## Build and flash
 
@@ -176,9 +177,13 @@ of the rails and the J2/mezzanine inputs, each with a millisecond timestamp. It 
 not a power loss. Read it without the terminal:
 
 ```bash
-minichlink -r log.bin 0x20004000 776 && python3 ../tools/read_evlog.py log.bin
-minichlink -b    # the read halts the core: let it run again
+minichlink -r log.bin 0x20004000 776 -e && python3 ../tools/read_evlog.py log.bin
 ```
+
+The read halts the core; `-e` at the end of the same call resumes it. Do not use `-b` for a read-only
+look: it reboots the X035, the app restarts unassigned at `0x7F` and forgets its I2C address, which
+hides exactly the state you were looking at (DEV-202). Check the board over I2C first, then read over
+SWD.
 
 ## Debug terminal
 

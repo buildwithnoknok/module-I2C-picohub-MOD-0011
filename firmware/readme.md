@@ -180,10 +180,10 @@ not a power loss. Read it without the terminal:
 minichlink -r log.bin 0x20004000 776 -e && python3 ../tools/read_evlog.py log.bin
 ```
 
-The read halts the core; `-e` at the end of the same call resumes it. Do not use `-b` for a read-only
-look: it reboots the X035, the app restarts unassigned at `0x7F` and forgets its I2C address, which
-hides exactly the state you were looking at (DEV-202). Check the board over I2C first, then read over
-SWD.
+Every SWD session warm-resets the X035, whether it ends with `-e`, `-b` or no flag (bench, DEV-202,
+4 Dec 2026: the reset cause, status byte 18, went to 3 in all three cases). The app comes back at its
+assigned I2C address (warm-start cell) and the event log survives, but everything else restarts. So
+read whatever you need over I2C (`GET_STATUS`, address) BEFORE the SWD read, never after it.
 
 ## Debug terminal
 

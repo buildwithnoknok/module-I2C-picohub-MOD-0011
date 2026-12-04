@@ -11,8 +11,9 @@ Convention: Confluence "Development Conventions" (SD space, page 120160257).
   for its UID (read once, read-only, through noknok.py). Before this, the helper picked its own
   address: the hub then answered at 0x08 while the brain looked at 0x09, which looked like a silent
   power manager until J1 was replugged. New `brain_in_step()` check at the end of `update()` and
-  `info()`. Event-log reads over SWD end with `minichlink -e` (resume), not `-b` (reboot, which
-  wipes the address and hid this bug). No firmware change. Breaking: no.
+  `info()`, regression `addr_check()`. Docs: every SWD session (`minichlink -e`, `-b` or no flag)
+  warm-resets the X035 (bench, 4 Dec 2026); the address survives, the rest restarts, so read over I2C
+  before reading over SWD. No firmware change. Breaking: no.
 
 ## 0.4.1 - 2026-11-24
 

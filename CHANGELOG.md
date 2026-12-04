@@ -26,7 +26,7 @@ Convention: Confluence "Development Conventions" (SD space, page 120160257).
 - DEV-21 - answers the new standard command `0xB4` GET_ID (ADR-005): write `[0xB4]`, the next read
   returns the 10-byte identity `[UID x8][0x07][CRC8]`, identical to the 0x7F enumeration reply;
   decoded in the I2C ISR at STOP like every command. `0xB1` and `PROTOCOL_VERSION` unchanged. The app
-  header stays 16 bytes: the X035 stage-1 1.1.0 (DEV-22) would report the fixed type 0x07 at 0x7E, but 1.1.0 is withdrawn (DEV-317) and not served; the released stage-1 1.0.0 does not answer 0xB4.
+  header stays 16 bytes. The X035 stage-1 (bootloader) does not answer 0xB4 at 0x7E.
 - DEV-143 - 12 V is a demand level: the input voltage now steps 9 -> 12 -> 15 -> 20 V, using only
   the levels the charger offers, and only up to a level that gives at least 10 % more power than the
   current one. Many 20 W chargers offer 9 V/2.22 A and 12 V/1.67 A (both 20 W); a step to 12 V there

@@ -4125,7 +4125,7 @@
 		)
 		(uuid "001e2e11-9a38-4f4c-ba7e-13481aa7e13c")
 	)
-	(text "TPS54302 buck: VBUS_PD (5..20 V) -> +5V / 3 A. L 10 uH, Cout 2x22 uF,\nFB 100k/13.3k (Vref 0.596 V), Cff 75 pF. EN floats = enabled."
+	(text "TPS54302 buck: VBUS_PD (5..20 V) -> +5V / 3 A. L 10 uH, Cout 2x22 uF,\nFB 100k/13.3k (Vref 0.596 V), Cff 75 pF. EN floats = enabled.\nEN delay C35 = 100 nF: self-start after ~170 ms (rev 1.1, DEV-201; rev 1.0 had 22 nF = ~38 ms,\nlost the race: the X035 app only runs after ~60 ms). X035 PB7 pulls EN low to hold the rail off."
 		(exclude_from_sim no)
 		(at 49.022 47.752 0)
 		(effects
@@ -16591,7 +16591,7 @@
 				)
 			)
 		)
-		(property "Value" "22nF"
+		(property "Value" "100nF"
 			(at 51.816 76.2 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16634,7 +16634,7 @@
 				)
 			)
 		)
-		(property "LCSC Part #" "C21122"
+		(property "LCSC Part #" "C14663"
 			(at 54.61 73.66 0)
 			(hide yes)
 			(show_name no)

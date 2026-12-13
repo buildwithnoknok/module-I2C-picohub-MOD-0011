@@ -168,13 +168,15 @@ one host session, against 0 of 10 without them. Rev 1.0 boards: the brain's hard
 - **TPS54302** (TSOT-23-6: 1 GND, 2 SW, 3 VIN, 4 FB, 5 EN, 6 BOOT). V_FB = 0.596 V.
   5 V design per datasheet: L = 10 µH (**Isat ≥ 4 A** — load 3 A + half the ripple + margin; 5x5 mm moulded), C_OUT = 2 × 22 µF 10 V, C_IN = 10 µF 50 V + 100 nF,
   C_BOOT = 100 nF, R_top = 100 k, R_bot = 13.3 k (→ 5.08 V), C_ff = 75 pF.
-  **EN (added 24 Sep 2026):** to X035 **PB7** (pin 18) with **C35 = 22 nF to GND** and *no* pull-down.
-  EN floating = enabled (internal ~0.7 µA pull-up), so the 22 nF gives a **~38 ms default-on delay**:
+  **EN (added 24 Sep 2026):** to X035 **PB7** (pin 18) with **C35 to GND** and *no* pull-down: **rev 1.1
+  C35 = 100 nF** (DEV-201), rev 1.0 had 22 nF. EN floating = enabled (internal ~0.7 µA pull-up), so the cap
+  sets a **default-on delay: 100 nF ~170 ms** (rev 1.0, 22 nF: ~38 ms; t ≈ C × 1.2 V / 0.7 µA):
   the X035 is meant to pull EN low first, hold the 5 V rail off through
   PD negotiation and release it once the contract stands. **Measured (DEV-195, 5 Nov 2026): the X035
   app only runs after ~60 ms** (factory bootloader + noknok bootloader first), so on rev 1.0 the buck
-  has already started; firmware 0.3.1 then leaves it on instead of switching it off again. Rev 1.1:
-  C35 = 100 nF (~170 ms, DEV-201) — and if the firmware never runs, the cap
+  has already started; firmware 0.3.1 then leaves it on instead of switching it off again. Rev 1.1
+  (100 nF, ~170 ms) gives the X035 about 110 ms of margin, so the hold works as designed — and if the
+  firmware never runs, the cap
   charges anyway and the board comes up at 5 V. The axiom holds: the X035 can *delay* and *shut down*
   the rail, it cannot prevent it. It is also the only way the X035 can kill the whole 5 V rail on
   over-current or over-temperature. A divider from VBUS_PD to EN is **not** allowed — EN's absolute
@@ -217,7 +219,7 @@ pin; program via 2-wire SWD on J8 (bottom side: GND, SWDIO, +3V3_MCU, SWCLK).
 | 15 | PB4 | MEZZ_EN | mezzanine 5 V enable (U11 EN) | R30 100 k pull-**down**: OFF. Drive high = on |
 | 16 | PB1 / A9 | THERMAL | ADC: NTC TH1 (10 k B3950, next to U2) to GND, R37 10 k to +3V3_MCU, C38 100 nF | input/ADC only: pin 16 is bonded to PB5 inside the G8U6 |
 | 17 | PB6 | EN_B | bus B power enable (U3 EN) | R10 100 k pull-up: ON. Drive low (open-drain) = off |
-| 18 | PB7 | EN_BUCK | TPS54302 enable | no pull, C35 22 nF: buck self-starts. Drive low = 5 V rail off |
+| 18 | PB7 | EN_BUCK | TPS54302 enable | no pull, C35 100 nF (rev 1.0: 22 nF): buck self-starts after ~170 ms. Drive low = 5 V rail off |
 | 19 | PB8 | MEZZ_PRESENT | input: mezzanine grounds it | R8 100 k pull-up |
 | 20 | PB9 | MEZZ_FAULT | input: mezzanine pulls low on a fault | R29 100 k pull-up |
 | 21 | PB10 | EN_USB | J2 VBUS enable (U8 EN) | R11 100 k pull-**down**: OFF. Drive high = on |
@@ -479,6 +481,6 @@ The complete, orderable BOM (manufacturer part numbers and LCSC codes) is `hardw
 | D4, R7 | red LED C2286 + 2.2 k C4190 | C2286, C4190 | the standard noknok status LED, active-low on PB12 |
 | L1 | Chilisin AMRU00060630100MA1, 10 µH, Isat 4 A, 7.3 × 6.8 mm moulded | C2981193 | replaces the 5 × 5 mm footprint |
 | R27, R28, R35, R36 | 47 k CC-sense divider into X035 PC0/PC3, with C36/C37 1 nF at the pins | C25819 | §2.4 |
-| C35 | 22 nF, TPS54302 EN delay (~38 ms default-on) | C21122 | §2.2 |
+| C35 | 100 nF (rev 1.0: 22 nF, C21122), TPS54302 EN delay (~170 ms default-on), same part as the other 0.1 µF caps | C14663 | §2.2 |
 
 Silkscreen: `MOD-0011` + design label, per the ID scheme.

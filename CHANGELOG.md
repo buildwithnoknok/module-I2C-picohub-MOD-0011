@@ -4,6 +4,15 @@ Newest first. One entry per version bump, written in the same commit as the bump
 `## <version> - <date>` then `- DEV-xx - what changed and why. Breaking: yes/no.`
 Convention: Confluence "Development Conventions" (SD space, page 120160257).
 
+## Hardware rev 1.1 (design files, not ordered) - 2026-12-13
+
+- DEV-201 - C35 (TPS54302 EN delay) 22 nF -> 100 nF: the 5 V buck now self-starts after ~170 ms instead of
+  ~38 ms, so the power manager (its app runs after ~60 ms) pulls EN low first and holds the rail off through
+  PD negotiation; rev 1.0 lost that race and every module saw a ~60 ms power pulse on a cold start (DEV-195).
+  Still self-starts if the firmware never runs. Same 0603 50 V X7R part as the other 0.1 uF caps (BOM line 1,
+  13 pcs; the 22 nF line is gone). Schematic note on the power sheet, PCB value/field, docs/spec.md. Firmware
+  0.3.1's "leave it on if already up" stays for rev 1.0 boards. Breaking: no.
+
 ## Bench tools - 2026-12-04
 
 - DEV-202 - `firmware/test/bl_x035_bench.py` 1.1.0: when the X035 restarts unassigned at `0x7F`

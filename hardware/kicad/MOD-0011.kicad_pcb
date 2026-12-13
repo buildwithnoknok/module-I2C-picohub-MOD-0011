@@ -19526,7 +19526,7 @@
 				)
 			)
 		)
-		(property "Value" "22nF"
+		(property "Value" "100nF"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -19560,7 +19560,7 @@
 				)
 			)
 		)
-		(property "LCSC Part #" "C21122"
+		(property "LCSC Part #" "C14663"
 			(at 0 0 180)
 			(unlocked yes)
 			(layer "F.Fab")
